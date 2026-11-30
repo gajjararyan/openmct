@@ -20,6 +20,8 @@
  * at runtime from the About dialog for additional information.
  *****************************************************************************/
 
+const DEFAULT_INTERCEPTOR_PRIORITY = 0;
+
 export default class TelemetryRequestInterceptorRegistry {
   /**
    * A TelemetryRequestInterceptorRegistry maintains the definitions for different interceptors that may be invoked on telemetry
@@ -34,17 +36,16 @@ export default class TelemetryRequestInterceptorRegistry {
    * @interface TelemetryRequestInterceptorDef
    * @property {function} appliesTo function that determines if this interceptor should be called for the given identifier/request
    * @property {function} invoke function that transforms the provided request and returns the transformed request
-   * @property {function} priority the priority for this interceptor. A higher number returned has more weight than a lower number
+   * @property {number|function} [priority=0] the priority for this interceptor. A higher number returned has more weight than a lower number
    */
 
   /**
    * Register a new telemetry request interceptor.
    *
-   * @param {module:openmct.RequestInterceptorDef} requestInterceptorDef the interceptor to add
+   * @param {module:openmct.RequestInterceptorDef} interceptorDef the interceptor to add
    * @method addInterceptor
    */
   addInterceptor(interceptorDef) {
-    //TODO: sort by priority
     this.interceptors.push(interceptorDef);
   }
 
@@ -54,10 +55,24 @@ export default class TelemetryRequestInterceptorRegistry {
    * @returns [module:openmct.RequestInterceptorDef] the registered interceptors for this identifier/request
    */
   getInterceptors(identifier, request) {
-    return this.interceptors.filter((interceptor) => {
-      return (
-        typeof interceptor.appliesTo === 'function' && interceptor.appliesTo(identifier, request)
-      );
-    });
+    function getPriority(interceptor) {
+      if (typeof interceptor.priority === 'function') {
+        return interceptor.priority(identifier, request) ?? DEFAULT_INTERCEPTOR_PRIORITY;
+      }
+
+      return interceptor.priority ?? DEFAULT_INTERCEPTOR_PRIORITY;
+    }
+
+    function byPriority(interceptorA, interceptorB) {
+      return getPriority(interceptorB) - getPriority(interceptorA);
+    }
+
+    return this.interceptors
+      .filter((interceptor) => {
+        return (
+          typeof interceptor.appliesTo === 'function' && interceptor.appliesTo(identifier, request)
+        );
+      })
+      .sort(byPriority);
   }
 }
