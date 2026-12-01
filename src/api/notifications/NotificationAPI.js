@@ -132,7 +132,20 @@ export default class NotificationAPI extends EventEmitter {
    * Dismiss all active notifications.
    */
   dismissAllNotifications() {
+    if (this.activeTimeout) {
+      clearTimeout(this.activeTimeout);
+      delete this.activeTimeout;
+    }
+
+    const notifications = this.notifications;
     this.notifications = [];
+    this._setActiveNotification(undefined);
+    this._setHighestSeverity();
+
+    notifications.forEach((notification) => {
+      notification.emit('destroy');
+    });
+
     this.emit('dismiss-all');
   }
 
