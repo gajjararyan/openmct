@@ -169,4 +169,38 @@ describe('The Notification API', () => {
       expect(notificationAPIInstance.notifications.length).toEqual(0);
     });
   });
+
+  describe('the dismissAllNotifications method', () => {
+    it('clears activeNotification, resets highest severity, and allows future notifications to be shown', () => {
+      const notificationSpy = jasmine.createSpy('notificationSpy');
+      const destroySpy = jasmine.createSpy('destroySpy');
+
+      notificationAPIInstance.on('notification', notificationSpy);
+
+      const firstNotification = notificationAPIInstance.error('First error');
+      firstNotification.on('destroy', destroySpy);
+
+      expect(notificationAPIInstance.activeNotification).toBe(firstNotification);
+      expect(notificationAPIInstance.highest.severity).toEqual('error');
+      expect(notificationSpy).toHaveBeenCalledTimes(1);
+
+      notificationAPIInstance.dismissAllNotifications();
+
+      expect(notificationAPIInstance.notifications.length).toEqual(0);
+      expect(notificationAPIInstance.activeNotification).toBeUndefined();
+      expect(notificationAPIInstance.activeTimeout).toBeUndefined();
+      expect(notificationAPIInstance.highest.severity).toEqual('info');
+      expect(destroySpy).toHaveBeenCalledTimes(1);
+
+      const secondNotification = notificationAPIInstance.info('Subsequent info');
+
+      expect(notificationAPIInstance.notifications.length).toEqual(1);
+      expect(notificationAPIInstance.activeNotification).toBe(secondNotification);
+      expect(notificationSpy).toHaveBeenCalledTimes(2);
+      expect(notificationSpy).toHaveBeenCalledWith(secondNotification);
+
+      notificationAPIInstance.off('notification', notificationSpy);
+      notificationAPIInstance.dismissAllNotifications();
+    });
+  });
 });
